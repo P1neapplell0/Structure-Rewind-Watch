@@ -1,0 +1,17 @@
+{
+  "vertex": "structure_rewind_watch:screen",
+  "fragment": "structure_rewind_watch:rewind",
+  "samplers": [{"name": "uScene"}, {"name": "uPrev"}],
+  "uniforms": [
+    {"name": "uAsp", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uTime", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uCA", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uBlur", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uTear", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uTrail", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uTrailZoom", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uRipR", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uRipA", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uWarp", "type": "float", "count": 1, "values": [0.0]}
+  ]
+}

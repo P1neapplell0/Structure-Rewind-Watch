@@ -2,7 +2,7 @@
 
 作者：**P1nero**。Minecraft **1.20.1**，Forge **47.4.0+（47.x）**，Java **17**。服务端和客户端都安装本模组。
 
-手持怀表右键，选择玩家所在结构或距离其包围盒不超过 10 格的最近允许结构。播放约 5 秒的金白钟盘、逆转双指针、环形辉光、星点与音效，随后在黑屏下分批恢复结构；服务器完成后发送结束消息，画面渐隐。默认距离结构 64 格内的玩家一同观看。
+手持怀表右键，选择玩家所在结构或距离其包围盒不超过 10 格的最近允许结构。怀表浮现后，镜头绕结构拉升，日月倒转，碎块悬起。第 5 秒八边形光圈合拢，机芯在服务器恢复结构期间持续运转。成功时指针归零，金环扫过修好的建筑。失败时表镜开裂，原地景象随冷色光圈重新显现。默认距离结构 64 格内的玩家一同观看。
 
 物品不消耗，成功完成后通过原版物品冷却系统冷却 20 分钟。OP 权限等级 2 及以上跳过冷却，但仍受黑白名单和任务互斥限制。一次只处理一个结构；没有可用结构、结构过大或准备失败时不收取冷却。
 
@@ -45,7 +45,7 @@ structureBlacklist = ["minecraft:(stronghold|fortress)"]
 
 第三方结构的自定义生成标记、处理器和实体行为可能需要额外兼容；自动化集成测试覆盖原版沙漠神殿及包含实体的测试模板。大型部件单个区块仍可能产生耗时，`chunksPerTick` 和黑名单可用于控制服务器负载。异常时会释放任务、结束过渡并记录日志，已写入区块不会自动回滚。
 
-实现思路参考 [someaddons/respawningstructures 的 neo1.21 分支](https://github.com/someaddons/respawningstructures/tree/neo1.21)，没有增加该模组依赖。视觉主题参考 [《波斯王子：时之砂》的时间回溯设定](https://www.ubisoft.com/en-au/games/prince-of-persia-the-sands-of-time)，钟盘动画使用原创程序绘制，没有使用游戏美术或音频素材；音效使用 Minecraft 内置声音。
+实现思路参考 [someaddons/respawningstructures 的 neo1.21 分支](https://github.com/someaddons/respawningstructures/tree/neo1.21)，没有增加该模组依赖。视觉主题参考 [《波斯王子：时之砂》的时间回溯设定](https://www.ubisoft.com/en-au/games/prince-of-persia-the-sands-of-time)。怀表图层取自本项目的 rewind-v2 原型，原生着色器在实际世界画面上合成光圈、色散和残影，配套声音使用八组原创合成音效。
 
 ## 构建与验证
 
@@ -55,11 +55,13 @@ structureBlacklist = ["minecraft:(stronghold|fortress)"]
 ./gradlew runClient
 ```
 
-输出：`build/libs/structure_rewind_watch-forge1.20.1-1.0.0.jar`。
+输出：`build/libs/structure_rewind_watch-forge1.20.1-1.1.0.jar`。
 
 开发专用 GameTest 位于 `src/gameTest`，不会打包进发布 jar。测试覆盖：三维搜索距离与边界、正则名单优先级和无效表达式、神殿方块恢复、动画前不提前恢复、地下宝箱战利品重置、普通玩家冷却以及 OP 再次回溯。
 
-客户端启动与资源加载已验证。钟盘的实际屏幕观感及多名真实客户端同步仍需在游戏中人工验收。
+新生成的结构按起始区块的生成时间计算日数，旧存档缺少记录时显示世界年龄。
+
+[新版回溯实机演示](docs/rewind-demo.gif)
 
 ## 1.0.1 兼容性修复
 
@@ -106,8 +108,8 @@ structureBlacklist = ["minecraft:(stronghold|fortress)"]
 
 ## 首次正式发布 1.0.0
 
-开发期间的 1.0.1、1.0.2、1.1.0 编号属于未发布测试构建；正式发布统一为 1.0.0。发布文案见 [docs/模组介绍.md](docs/模组介绍.md)。
+首次正式版为 1.0.0。当前版本为 1.1.0，更新内容见 [CHANGELOG.md](CHANGELOG.md)。发布文案见 [docs/模组介绍.md](docs/模组介绍.md)。
 
-本分支 `1.20.1` 对应 Forge 47.4.0 / Minecraft 1.20.1，`main` 分支对应 NeoForge 1.21.1。文件名含加载器及游戏版本。
+本分支 `1.20.1` 对应 Forge 47.4.0 / Minecraft 1.20.1，`1.21.1` 分支对应 NeoForge 1.21.1。文件名含加载器及游戏版本。
 
 修正指针 5 秒后停转；动画改为客户端游戏 tick 计时，单人暂停时冻结。播放期间取消常规 HUD，并在 GUI 绘制末尾清理深度后绘制特效；暂停菜单保持可操作。绕过正常渲染流程的第三方 HUD 仍可能需要兼容适配。

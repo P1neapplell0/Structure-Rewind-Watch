@@ -7,8 +7,6 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -35,6 +33,7 @@ public class StructureRewindWatchMod {
 
     public StructureRewindWatchMod() {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
+        RewindSounds.REGISTRY.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
@@ -43,7 +42,6 @@ public class StructureRewindWatchMod {
         bus.addListener(this::creative);
         MinecraftForge.EVENT_BUS.register(RewindManager.class);
         MinecraftForge.EVENT_BUS.register(InhibitorProtection.class);
-        DistExecutor.safeRunWhenOn(Dist.CLIENT, () -> com.p1nero.structure_rewind_watch.client.RewindClient::register);
     }
 
     private void creative(BuildCreativeModeTabContentsEvent event) {

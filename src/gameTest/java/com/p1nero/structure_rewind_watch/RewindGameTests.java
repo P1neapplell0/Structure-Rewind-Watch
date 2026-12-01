@@ -8,9 +8,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.structures.DesertPyramidPiece;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -19,6 +24,58 @@ import java.util.List;
 @GameTestHolder(StructureRewindWatchMod.MODID)
 @PrefixGameTestTemplate(false)
 public class RewindGameTests {
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "fluid_restoration")
+    public static void drainsFountainOverflow(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var manager = level.getStructureManager();
+        var structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
+                .get(new ResourceLocation("village_plains"));
+        var element = StructurePoolElement.legacy("minecraft:village/plains/town_centers/plains_fountain_01")
+                .apply(StructureTemplatePool.Projection.RIGID);
+        var startPos = new ChunkPos(helper.absolutePos(new BlockPos(128, 0, 128)));
+        // The repaired rim and some of the overflow are on opposite sides of the chunk boundary.
+        var origin = new BlockPos(startPos.getMinBlockX() + 9, 64, startPos.getMinBlockZ() + 2);
+        var pieceBox = element.getBoundingBox(manager, origin, Rotation.NONE);
+        var piece = new PoolElementStructurePiece(manager, element, origin, 1, Rotation.NONE, pieceBox);
+        var start = new StructureStart(structure, startPos, 0, new PiecesContainer(List.of(piece)));
+        var box = start.getBoundingBox();
+        var chunks = ChunkPos.rangeClosed(new ChunkPos(box.minX() >> 4, box.minZ() >> 4),
+                new ChunkPos(box.maxX() >> 4, box.maxZ() >> 4)).toList();
+        chunks.forEach(pos -> {
+            level.setChunkForced(pos.x, pos.z, true);
+            level.getChunk(pos.x, pos.z).addReferenceForStructure(structure, startPos.toLong());
+        });
+        level.getChunk(startPos.x, startPos.z).setStartForStructure(structure, start);
+        start.placeInChunk(level, level.structureManager(), level.getChunkSource().getGenerator(),
+                RandomSource.create(0), pieceBox, startPos);
+        // Seed settled overflow, like a save where the old rewind has already restored the rim.
+        BlockPos rim = origin.offset(6, 1, 4);
+        BlockPos spill = rim.east();
+        BlockPos downstream = spill.east();
+        var water = Blocks.WATER.defaultBlockState();
+        level.setBlock(spill, water.setValue(LiquidBlock.LEVEL, 2), 18);
+        level.setBlock(downstream, water.setValue(LiquidBlock.LEVEL, 3), 18);
+        level.getFluidTicks().clearArea(BoundingBox.fromCorners(spill, downstream));
+        BlockPos source = origin.offset(4, 3, 4);
+        BlockPos falling = origin.offset(5, 2, 4);
+        var player = TestPlayers.create(level);
+        player.setNoGravity(true);
+        player.teleportTo(origin.getX() + 4, origin.getY() + 5, origin.getZ() + 4);
+        RewindManager.begin(player);
+        helper.assertTrue(RewindManager.isRewinding(), "Fountain rewind started");
+        helper.startSequence().thenWaitUntil(() ->
+                helper.assertTrue(!RewindManager.isRewinding(), "Waiting for fountain rewind"))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(level.getFluidState(source).isSource(), "Fountain source remains");
+                    helper.assertTrue(!level.getFluidState(falling).isEmpty(), "Fountain still flows into its basin");
+                    helper.assertTrue(level.getFluidState(spill).isEmpty(), "Stale overflow next to the rim drains");
+                    helper.assertTrue(level.getFluidState(downstream).isEmpty(), "Overflow drains past the rim");
+                    level.getServer().getPlayerList().remove(player);
+                    chunks.forEach(pos -> level.setChunkForced(pos.x, pos.z, false));
+                }).thenSucceed();
+    }
+
     @GameTest(template = "empty")
     public static void preservesOtherModsPostprocessing(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(BlockPos.ZERO);

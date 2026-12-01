@@ -26,4 +26,27 @@ public class AnimationGameTests {
         helper.assertTrue(clock.ending(.25f) > 0, "Resume continues fade");
         helper.succeed();
     }
+
+    @GameTest(template = "empty")
+    public static void shutterWaitsAndHandsLand(GameTestHelper helper) {
+        var clock = new RewindTimeline();
+        clock.start();
+        for (int i = 0; i < 100; i++) clock.tick(false);
+        var closed = clock.frame(0, true);
+        helper.assertTrue(closed.aperture() == 0 && !Double.isFinite(closed.open()), "Closed until the server replies");
+        for (int i = 0; i < 4100; i++) clock.tick(false);
+        helper.assertTrue(clock.frame(0, true).aperture() == 0, "Long waits keep the shutter closed");
+        clock.finish(.25f);
+        var landing = clock.frame(.25f, true);
+        for (int i = 0; i < 85; i++) clock.tick(false);
+        var revealed = clock.frame(.25f, true);
+        helper.assertTrue(Math.abs(Math.IEEEremainder(revealed.hand(), 360)) < .01, "Main hand settles at twelve");
+        helper.assertTrue(revealed.aperture() == 1150 && revealed.open() == landing.open(), "Reveal follows a fixed lock time");
+        clock.start();
+        clock.finish(.2f);
+        for (int i = 0; i < 100; i++) clock.tick(false);
+        var jam = clock.frame(0, false);
+        helper.assertTrue(jam.aperture() == 0 && Math.abs(jam.lock() - 5.35) < .001, "An early failure still reaches the closed iris");
+        helper.succeed();
+    }
 }

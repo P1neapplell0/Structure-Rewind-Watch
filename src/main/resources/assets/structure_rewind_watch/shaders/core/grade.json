@@ -1,0 +1,23 @@
+{
+  "vertex": "structure_rewind_watch:screen",
+  "fragment": "structure_rewind_watch:grade",
+  "samplers": [{"name": "uC"}],
+  "uniforms": [
+    {"name": "uRes", "type": "float", "count": 2, "values": [0.0, 0.0]},
+    {"name": "uSun", "type": "float", "count": 2, "values": [0.0, 0.0]},
+    {"name": "uAsp", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uTime", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uBloom", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uShaft", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uDesat", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uTintAmt", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uVig", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uGrain", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uScan", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uFlash", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uExposure", "type": "float", "count": 1, "values": [0.0]},
+    {"name": "uTint", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0]},
+    {"name": "uFlashCol", "type": "float", "count": 3, "values": [0.0, 0.0, 0.0]},
+    {"name": "uRelease", "type": "float", "count": 1, "values": [0.0]}
+  ]
+}

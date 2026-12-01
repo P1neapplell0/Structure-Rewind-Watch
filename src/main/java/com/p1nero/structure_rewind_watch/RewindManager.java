@@ -2,6 +2,7 @@ package com.p1nero.structure_rewind_watch;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -10,6 +11,9 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.*;
@@ -50,6 +54,31 @@ public final class RewindManager {
 
     public static BlockPos originalAnchor(TemplateStructurePiece piece) {
         return isPlacing() ? job.anchors.get(piece) : null;
+    }
+
+    public static void scheduleWaterUpdates(LevelChunk chunk, BlockPos pos, FluidState placedFluid) {
+        if (!isPlacing() || chunk.getLevel() != job.level) return;
+        ServerLevel level = job.level;
+        scheduleFlowingWater(level, pos, placedFluid);
+
+        // Structure placement can skip neighbor notifications, even when restoring a dam.
+        // Check neighbors on repeated rewinds too, since the dam may already be intact.
+        for (Direction direction : Direction.values()) {
+            BlockPos neighbor = pos.relative(direction);
+            int chunkX = neighbor.getX() >> 4;
+            int chunkZ = neighbor.getZ() >> 4;
+            LevelChunk neighborChunk = chunkX == chunk.getPos().x && chunkZ == chunk.getPos().z
+                    ? chunk : level.getChunkSource().getChunkNow(chunkX, chunkZ);
+            if (neighborChunk != null) {
+                scheduleFlowingWater(level, neighbor, neighborChunk.getFluidState(neighbor));
+            }
+        }
+    }
+
+    private static void scheduleFlowingWater(ServerLevel level, BlockPos pos, FluidState fluid) {
+        if (fluid.is(FluidTags.WATER) && !fluid.isSource()) {
+            level.scheduleTick(pos.immutable(), fluid.getType(), fluid.getType().getTickDelay(level));
+        }
     }
 
     public static void begin(ServerPlayer player) {
@@ -96,16 +125,27 @@ public final class RewindManager {
             long count = (long) ((box.maxX() >> 4) - (box.minX() >> 4) + 1) * ((box.maxZ() >> 4) - (box.minZ() >> 4) + 1);
             if (count > Config.MAX_CHUNKS.get()) { message(player, "too_large"); return; }
             job = new Job(level, copy, player.getUUID(), level.getGameTime());
+            Long born = StructureGenerationTimes.get(level).get(target.getChunkPos());
+            long days = Math.max(0, level.getGameTime() - (born == null ? 0 : born)) / 24000;
+            var opening = RewindPayload.start(job.sequence, box, days, born != null);
             for (ServerPlayer viewer : level.players()) {
                 if (viewer == player || distanceSquared(viewer.blockPosition(), box) <= Math.pow(Config.EFFECT_RADIUS.get(), 2)) {
                     job.viewers.add(viewer.getUUID());
-                    RewindPayload.send(viewer, new RewindPayload(0, job.sequence));
+                    RewindPayload.send(viewer, opening);
                 }
             }
             message(player, "started");
         } catch (Exception e) {
             LogUtils.getLogger().error("Unable to prepare structure rewind", e);
             message(player, "failed");
+        }
+    }
+
+    @SubscribeEvent
+    public static void generated(net.minecraftforge.event.level.ChunkEvent.Load event) {
+        if (event.isNewChunk() && event.getLevel() instanceof ServerLevel level
+                && event.getChunk().getAllStarts().values().stream().anyMatch(StructureStart::isValid)) {
+            StructureGenerationTimes.get(level).record(event.getChunk().getPos(), level.getGameTime());
         }
     }
 

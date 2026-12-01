@@ -11,7 +11,12 @@
     "StructurePlaceSettingsMixin"
   ],
   "client": [
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "RewindCameraMixin",
+    "RewindSkyMixin",
+    "RewindSkyColorMixin",
+    "RewindCloudMixin",
+    "RewindChunkViewMixin"
   ],
   "injectors": {
     "defaultRequire": 1
