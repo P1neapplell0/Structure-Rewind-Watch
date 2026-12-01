@@ -2,6 +2,7 @@ package com.p1nero.structure_rewind_watch;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -10,10 +11,13 @@ import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.*;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.material.FluidState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -49,6 +53,31 @@ public final class RewindManager {
 
     public static BlockPos originalAnchor(TemplateStructurePiece piece) {
         return isPlacing() ? job.anchors.get(piece) : null;
+    }
+
+    public static void scheduleWaterUpdates(LevelChunk chunk, BlockPos pos, FluidState placedFluid) {
+        if (!isPlacing() || chunk.getLevel() != job.level) return;
+        ServerLevel level = job.level;
+        scheduleFlowingWater(level, pos, placedFluid);
+
+        // Structure placement can skip neighbor notifications, even when restoring a dam.
+        // Check neighbors on repeated rewinds too, since the dam may already be intact.
+        for (Direction direction : Direction.values()) {
+            BlockPos neighbor = pos.relative(direction);
+            int chunkX = neighbor.getX() >> 4;
+            int chunkZ = neighbor.getZ() >> 4;
+            LevelChunk neighborChunk = chunkX == chunk.getPos().x && chunkZ == chunk.getPos().z
+                    ? chunk : level.getChunkSource().getChunkNow(chunkX, chunkZ);
+            if (neighborChunk != null) {
+                scheduleFlowingWater(level, neighbor, neighborChunk.getFluidState(neighbor));
+            }
+        }
+    }
+
+    private static void scheduleFlowingWater(ServerLevel level, BlockPos pos, FluidState fluid) {
+        if (fluid.is(FluidTags.WATER) && !fluid.isSource()) {
+            level.scheduleTick(pos.immutable(), fluid.getType(), fluid.getType().getTickDelay(level));
+        }
     }
 
     public static void begin(ServerPlayer player) {
