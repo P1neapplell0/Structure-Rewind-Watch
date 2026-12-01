@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>结构回溯怀表 · 过渡动画原型</title>
+<style>
+  body { margin: 0; background: #11131a; color: #d8dce8; font: 14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width: 1060px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #8b93a8; margin-bottom: 14px; }
+  .stages { display: flex; gap: 14px; flex-wrap: wrap; }
+  .stage { flex: 1 1 480px; }
+  .stage h2 { font-size: 13px; margin: 0 0 6px; color: #aab3c8; font-weight: 600; }
+  canvas { width: 100%; display: block; background: #000; image-rendering: pixelated; border: 1px solid #2a2f40; }
+  .bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 14px 0 8px; }
+  button, select { background: #232838; color: #e6e9f2; border: 1px solid #3a4158; border-radius: 4px; padding: 5px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: #2d3348; }
+  label { color: #aab3c8; }
+  input[type=range] { vertical-align: middle; }
+  #seek { width: 100%; margin: 0; }
+  .phases { position: relative; height: 38px; margin-top: 2px; font-size: 11px; color: #8b93a8; }
+  .phases div { position: absolute; top: 0; height: 100%; border-left: 1px solid #3a4158; padding-left: 4px; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; margin-top: 16px; font-size: 13px; }
+  td, th { border: 1px solid #2a2f40; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #1a1e2b; }
+  .note { color: #8b93a8; font-size: 12px; margin-top: 10px; }
+  #tl { color: #ffe3a3; font-variant-numeric: tabular-nums; min-width: 150px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>结构回溯怀表 · 过渡动画重设计原型</h1>
+  <div class="sub">仅用于审查，尚未改动模组代码。画面为 480×270 逻辑 GUI 分辨率，全部图元都是 Minecraft GuiGraphics 能画的 fill / 旋转线段 / 弧线 / 文字。</div>
+
+  <div class="stages">
+    <div class="stage" id="boxOld"><h2>现版</h2><canvas id="cOld" width="960" height="540"></canvas></div>
+    <div class="stage" id="boxNew"><h2>新版：时之沙 · 光圈收拢</h2><canvas id="cNew" width="960" height="540"></canvas></div>
+  </div>
+
+  <div class="bar">
+    <button id="play">暂停</button>
+    <button id="restart">重播</button>
+    <span id="tl"></span>
+    <label>显示 <select id="view"><option value="both">新旧对比</option><option value="new">仅新版</option><option value="old">仅现版</option></select></label>
+    <label>结果 <select id="outcome"><option value="success">成功</option><option value="fail">失败</option></select></label>
+    <label>服务端恢复耗时 <input id="restore" type="range" min="0.5" max="8" step="0.1" value="2"> <span id="restoreV">2.0s</span></label>
+    <label>速度 <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option></select>×</label>
+  </div>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <div class="phases" id="phases"></div>
+
+  <table>
+    <tr><th>阶段</th><th>时间</th><th>画面</th><th>音效（均为原版声音）</th></tr>
+    <tr><td>A 启动</td><td>0–0.8s</td><td>白金闪光，冲击环从中心扩散；世界画面泛冷蓝并出现向上滚动的时间撕裂条；钟盘从 60% 弹出到全尺寸；“时光回溯”四字逐字浮现</td><td>beacon_activate（0.65 音高）</td></tr>
+    <tr><td>B 沙流</td><td>0.5–4.6s</td><td>黑色光圈从屏幕边缘向钟盘收拢（不再是整屏淡黑）；逆时针旋转的沙粒从外缘螺旋汇入钟盘；指针从慢到快加速倒转</td><td>每个节拍 amethyst_hit，音高随时间下降</td></tr>
+    <tr><td>C 等待</td><td>4.6s 起</td><td>光圈已闭合，全黑，服务端此时才开始放置方块。沙粒成三圈轨道环绕钟盘；钟盘外圈出现逆时针光弧；文字换成“正在重塑往昔 ···”，三个点依次闪烁。指针保持 840°/s 持续转动</td><td>沿用节拍声，音量保持低</td></tr>
+    <tr><td>D 成功</td><td>收到完成消息后约 2s</td><td>指针减速并精确停在 12 点，钟盘亮起金白闪光、冲击环扩散，沙粒向外迸散；黑色光圈从钟盘中心向外打开，露出已复原的结构；“万象归初”浮现</td><td>amethyst_block_resonate</td></tr>
+    <tr><td>D′ 失败</td><td>同上</td><td>指针自然减速，钟盘轻微抖动并褪成灰蓝色，沙粒像沙漏一样下漏，光圈打开，“时间重新流动”</td><td>beacon_deactivate</td></tr>
+  </table>
+  <div class="note">
+    与现版保持不变的约束：5 秒内（服务端 WINDUP_TICKS=100）不得开始放置，所以 4.6s 起必须全黑；使用客户端 tick 时钟，单人暂停时动画暂停；覆盖 HUD、位于暂停菜单之下；成功/失败消息由服务端发出，时长随恢复耗时自适应；全程不依赖纹理资源。<br>
+    保留元素：金白配色、罗马数字钟盘、逆转指针、环形辉光。新增元素：沙粒（时之沙主题）、光圈遮罩、世界画面的时间撕裂、成功时指针归位 12 点、失败时褪色与漏沙。<br>
+    参考：《波斯王子：时之砂》的倒带沙流与指针归位；《Celeste》/《塞尔达》式圆形光圈转场；《极乐迪斯科》式的缓慢文字浮现。均仅借鉴手法，不使用其素材。
+  </div>
+</main>
+<script src="gfx.js"></script>
+<script src="world.js"></script>
+<script src="dial.js"></script>
+<script src="sand.js"></script>
+<script src="new.js"></script>
+<script src="old.js"></script>
+<script>
+const P = { restore: 2, outcome: 'success' };
+const cOld = document.getElementById('cOld').getContext('2d');
+const cNew = document.getElementById('cNew').getContext('2d');
+const $ = id => document.getElementById(id);
+let t = 0, playing = true, speed = 1, last = performance.now();
+const total = () => WIND + P.restore + (P.outcome === 'success' ? landTime(WIND + P.restore) : 0) + 2.6;
+
+function render() {
+    for (const [c, f] of [[cOld, frameOld], [cNew, frameNew]]) {
+        c.setTransform(2, 0, 0, 2, 0, 0); setCtx(c);
+        c.clearRect(0, 0, W, H); f(t);
+    }
+    $('seek').value = Math.round(t / total() * 1000);
+    $('tl').textContent = `${t.toFixed(2)}s / ${total().toFixed(1)}s  (${Math.round(t * 20)} tick)`;
+}
+function layoutPhases() {
+    const T = total(), ph = [['A 启动', 0, .8], ['B 沙流', .8, 4.6], ['C 等待', 4.6, WIND + P.restore], ['D 收束', WIND + P.restore, T]];
+    $('phases').innerHTML = ph.map(([n, a, b]) => `<div style="left:${a / T * 100}%;width:${(b - a) / T * 100}%">${n}<br>${a.toFixed(1)}–${b.toFixed(1)}s</div>`).join('');
+}
+function loop(now) {
+    const dt = (now - last) / 1000; last = now;
+    if (playing) { t += dt * speed; if (t > total() + .6) t = 0; }
+    render(); requestAnimationFrame(loop);
+}
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '暂停' : '播放'; };
+$('restart').onclick = () => { t = 0; playing = true; $('play').textContent = '暂停'; };
+$('seek').oninput = e => { t = e.target.value / 1000 * total(); playing = false; $('play').textContent = '播放'; };
+$('view').onchange = e => { $('boxOld').style.display = e.target.value === 'new' ? 'none' : ''; $('boxNew').style.display = e.target.value === 'old' ? 'none' : ''; };
+$('outcome').onchange = e => { P.outcome = e.target.value; layoutPhases(); };
+$('restore').oninput = e => { P.restore = +e.target.value; $('restoreV').textContent = P.restore.toFixed(1) + 's'; layoutPhases(); };
+$('speed').onchange = e => { speed = +e.target.value; };
+const q = new URLSearchParams(location.search);
+if (q.has('t')) { t = +q.get('t'); playing = false; $('play').textContent = '播放'; }
+if (q.get('outcome')) { P.outcome = q.get('outcome'); $('outcome').value = P.outcome; }
+layoutPhases(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>结构回溯怀表 · 过渡动画 v2</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d0f16; color: #d8dce8; font: 14px/1.6 "PingFang SC","Microsoft YaHei",sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 18px 20px 40px; }
+  h1 { font-size: 20px; margin: 0 0 2px; font-weight: 600; }
+  .sub { color: #8b93a8; margin-bottom: 12px; }
+  .stage { position: relative; aspect-ratio: 16 / 9; background: #000; border: 1px solid #262b3c; overflow: hidden; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #err { position: absolute; left: 16px; top: 16px; color: #ff9a8a; z-index: 3; }
+  .bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 12px 0 6px; }
+  button, select { background: #212638; color: #e6e9f2; border: 1px solid #39405a; border-radius: 4px; padding: 5px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: #2b3249; }
+  label { color: #aab3c8; }
+  input[type=range] { vertical-align: middle; accent-color: #d9a850; }
+  #seek { width: 100%; margin: 0; }
+  #tl { color: #ffe3a3; font-variant-numeric: tabular-nums; min-width: 120px; }
+  .phases { position: relative; height: 40px; font-size: 11px; color: #7e86a0; margin-bottom: 6px; }
+  .ph { position: absolute; top: 0; height: 100%; border-left: 1px solid #343b52; padding-left: 5px; box-sizing: border-box; overflow: hidden; white-space: nowrap; line-height: 1.35; }
+  .ph b { display: block; font-weight: 600; color: #aab3c8; }
+  .ph.on b { color: #ffe3a3; }
+  h2 { font-size: 15px; margin: 22px 0 6px; font-weight: 600; color: #ffe3a3; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { border: 1px solid #262b3c; padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #171b29; color: #aab3c8; font-weight: 600; white-space: nowrap; }
+  td:first-child { white-space: nowrap; color: #ffe3a3; }
+  ul { margin: 6px 0; padding-left: 20px; } li { margin: 3px 0; }
+  .note { color: #8b93a8; font-size: 12px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>结构回溯怀表 · 过渡动画 v2「逆流」</h1>
+  <div class="sub">纯设计原型，不受 Minecraft 渲染能力限制。需要支持 WebGL2 的浏览器。场景为真实 3D 体素世界（阴影、天空、雾），怀表为矢量绘制，叠加色散、径向模糊、时间残影、泛光等后处理。</div>
+
+  <div class="stage">
+    <canvas id="stage"></canvas><canvas id="ui"></canvas><div id="err"></div>
+  </div>
+
+  <div class="bar">
+    <button id="play">暂停</button><button id="restart">重播</button><span id="tl"></span>
+    <label>结果 <select id="outcome"><option value="success">成功</option><option value="fail">失败</option></select></label>
+    <label>服务端恢复耗时 <input id="restore" type="range" min="0.2" max="8" step="0.1" value="2.5"> <span id="restoreV">2.5s</span></label>
+    <label>速度 <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option></select>×</label>
+  </div>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <div class="phases" id="phases"></div>
+
+  <h2>设计思路</h2>
+  <ul>
+    <li>回溯的对象是“这片土地的时间”，所以让玩家亲眼看到：太阳与月亮倒着转了一整天一夜，影子倒着扫过沙丘，云倒着飘，神殿的碎块悬浮、颤动，然后飞回原位。</li>
+    <li>怀表只是触发器与镜头：拨表 → 世界倒流 → 视野被表盘光圈吞入机芯 → 等待 → 指针归位 → 光圈从表心打开，世界已被修复。</li>
+    <li>不做整屏黑幕。黑暗只出现在光圈合拢到打开之间，这一段正好与服务端前 5 秒的“不允许放置”窗口重合。</li>
+    <li>等待时长不确定：机芯段是可以无限循环的（齿轮、沙粒、脉冲环），收到完成消息后才收尾。</li>
+  </ul>
+
+  <h2>时间线</h2>
+  <table>
+    <tr><th>阶段</th><th>时间</th><th>画面</th><th>声音设计（建议）</th></tr>
+    <tr><td>拨表</td><td>0–1.2s</td><td>画面定格般抖动一下并冷色去饱和（时间停住），怀表以弹性缩放浮现，表冠按下，一圈涟漪在整个画面上扩散；标题“时光回溯”逐字浮现</td><td>低频“咚”，表冠“咔”</td></tr>
+    <tr><td>倒流</td><td>1.2–4.15s</td><td>太阳/月亮倒转、影子扫动、云倒飘；相机向后拉升并环绕；神殿碎块离地悬浮；残影拖尾、色散与模糊随倒流速度增加；右上角倍速读数；底部“结构已存在 N 日”倒数，刻度尺随指针滑动</td><td>倒放的滴答声，音高上扬；时间扭曲的低鸣</td></tr>
+    <tr><td>坠入</td><td>4.15–5.0s</td><td>八边形光圈向表盘收拢，画面被径向拉入表心，色散拉满，最后一闪金光</td><td>吸入“嗖”，在合拢瞬间静音</td></tr>
+    <tr><td>重塑（等待）</td><td>5.0s 起，时长随服务端</td><td>表盘淡为镂空，露出旋转的齿轮与摆轮；指针恒速逆转；金沙上浮，每秒一圈的脉冲环；字幕“正在重塑往昔”</td><td>机芯连续的滴答声，音量低</td></tr>
+    <tr><td>归位</td><td>收到完成消息后 0.5–1.3s</td><td>成功：指针减速，精确停在 12 点并轻微回弹，金光迸发、沙粒散开。失败：指针急停，玻璃出现裂纹，冷色闪光</td><td>成功：沉重的“咔哒”+编钟；失败：金属卡死+玻璃碎裂声</td></tr>
+    <tr><td>揭幕</td><td>归位后约 1.7s</td><td>成功：光圈从表心打开，日月停在午后；金色光环以神殿为中心扩散，神殿碎块按层依次飞回，落地时发光；“万象归初”。失败：光圈打开，世界回到黄昏，碎块仍散落，画面泛冷灰，沙粒下漏；“时间重新流动”</td><td>成功：上扬的和弦；失败：低沉的单音</td></tr>
+  </table>
+
+  <div class="note">
+    参考手法：《波斯王子：时之砂》的倒带残影与沙粒；《Braid》的世界倒放；《Life is Strange》的色散、颗粒与径向模糊；《耻辱 2》发条宅邸的机芯空间。只借鉴手法，不使用其素材。
+  </div>
+</main>
+<script src="js/util.js"></script>
+<script src="js/world.js"></script>
+<script src="js/temple.js"></script>
+<script src="js/glutil.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/post.js"></script>
+<script src="js/env.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/watch.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/layers.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,5 +1,9 @@
 package com.p1nero.structure_rewind_watch;
 
+import com.mojang.serialization.Codec;
+import java.util.function.Supplier;
+import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.minecraft.world.item.CreativeModeTabs;
 import com.p1nero.structure_rewind_watch.inhibitor.*;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -37,7 +41,15 @@ public class StructureRewindWatchMod {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RewindInhibitorBlockEntity>> INHIBITOR_ENTITY =
             BLOCK_ENTITIES.register("rewind_inhibitor", () -> BlockEntityType.Builder.of(RewindInhibitorBlockEntity::new, INHIBITOR.get()).build(null));
 
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MODID);
+    public static final Supplier<AttachmentType<Long>> GENERATED_AT =
+            ATTACHMENTS.register("structure_generated_at", () -> AttachmentType.builder(() -> 0L)
+                    .serialize(Codec.LONG).build());
+
     public StructureRewindWatchMod(IEventBus bus, ModContainer container) {
+        ATTACHMENTS.register(bus);
+        RewindSounds.REGISTRY.register(bus);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);

@@ -95,17 +95,29 @@ public final class RewindManager {
             long count = (long) ((box.maxX() >> 4) - (box.minX() >> 4) + 1) * ((box.maxZ() >> 4) - (box.minZ() >> 4) + 1);
             if (count > Config.MAX_CHUNKS.get()) { message(player, "too_large"); return; }
             job = new Job(level, copy, player.getUUID(), level.getGameTime());
+            var startChunk = level.getChunkSource().getChunkNow(target.getChunkPos().x, target.getChunkPos().z);
+            Long born = startChunk == null ? null : startChunk.getExistingDataOrNull(StructureRewindWatchMod.GENERATED_AT.get());
+            long days = Math.max(0, level.getGameTime() - (born == null ? 0 : born)) / 24000;
+            var opening = RewindPayload.start(job.sequence, box, days, born != null);
             for (ServerPlayer viewer : level.players()) {
                 if (viewer == player || distanceSquared(viewer.blockPosition(), box) <= Math.pow(Config.EFFECT_RADIUS.get(), 2)) {
                     job.viewers.add(viewer.getUUID());
                     if (viewer.connection.hasChannel(RewindPayload.TYPE))
-                        PacketDistributor.sendToPlayer(viewer, new RewindPayload(0, job.sequence));
+                        PacketDistributor.sendToPlayer(viewer, opening);
                 }
             }
             message(player, "started");
         } catch (Exception e) {
             LogUtils.getLogger().error("Unable to prepare structure rewind", e);
             message(player, "failed");
+        }
+    }
+
+    @SubscribeEvent
+    public static void generated(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        if (event.isNewChunk() && !event.getChunk().getAllStarts().isEmpty()) {
+            event.getChunk().setData(StructureRewindWatchMod.GENERATED_AT.get(), event.getLevel().getLevelData().getGameTime());
+            event.getChunk().setUnsaved(true);
         }
     }
 

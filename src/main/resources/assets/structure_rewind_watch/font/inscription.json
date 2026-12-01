@@ -1,0 +1,27 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        " ": 12
+      }
+    },
+    {
+      "type": "bitmap",
+      "file": "structure_rewind_watch:font/inscription.png",
+      "ascent": 49,
+      "height": 64,
+      "chars": [
+        ",.0123456789ABFI",
+        "LOPRSTWacdefghil",
+        "mnoprstuwy×◀一万不世",
+        "之光初动历回在塑存已归往成新日时",
+        "昔构正流溯生界经结象足重间\u0000\u0000\u0000"
+      ]
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}
